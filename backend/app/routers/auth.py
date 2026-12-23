@@ -26,22 +26,39 @@ def token_response(user, session):
     )
 
 
+def _handle_failed_login(db: Session, user, now):
+    if user and user.is_active and not (user.locked_until and aware(user.locked_until) > now):
+        if user.locked_until is not None:
+            user.failed_login_attempts = 0
+            user.locked_until = None
+        user.failed_login_attempts += 1
+        if user.failed_login_attempts >= 5:
+            user.locked_until = now + timedelta(minutes=15)
+        db.commit()
+
+
 @router.post("/login", response_model=TokenResponse, dependencies=[Depends(browser_request)])
 def login(body: LoginRequest, response: Response, db: Session = Depends(get_db)):
+    if db is None:
+        raise HTTPException(503, "Database unavailable")
     user = db.query(User).filter(User.email == str(body.email)).with_for_update().first()
     valid = verify_password(body.password, user.hashed_password if user else DUMMY_HASH)
     now = now_utc()
     locked = user and user.locked_until and aware(user.locked_until) > now
     if not user or not user.is_active or locked or not valid:
-        if user and user.is_active and not locked:
-            if user.locked_until is not None:
-                user.failed_login_attempts = 0
-                user.locked_until = None
-            user.failed_login_attempts += 1
-            if user.failed_login_attempts >= 5:
-                user.locked_until = now + timedelta(minutes=15)
-            db.commit()
+        _handle_failed_login(db, user, now)
         raise HTTPException(401, "Invalid email or password, or account temporarily unavailable", headers={"WWW-Authenticate": "Bearer"})
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    refresh = secrets.token_urlsafe(48)
+    session = AuthSession(
+        id=str(uuid.uuid4()), user_id=user.id, refresh_hash=digest(refresh),
+        expires_at=now + timedelta(days=settings.REFRESH_TOKEN_DAYS),
+    )
+    db.add(session)
+    db.commit()
+    set_refresh_cookie(response, refresh, session.expires_at)
+    return token_response(user, session)
     user.failed_login_attempts = 0
     user.locked_until = None
     refresh = secrets.token_urlsafe(48)

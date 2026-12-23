@@ -1,11 +1,17 @@
 import os
 import sys
 from datetime import datetime, timedelta, timezone
+from typing import NamedTuple
 from sqlalchemy.orm import Session
 from app.models.airport import Airport
 from app.models.prediction_window import PredictionWindow
 from app.models.weather_snapshot import WeatherSnapshot
 from app.services import weather_service, ml_service, alert_service
+
+
+class PredictionResult(NamedTuple):
+    window: PredictionWindow
+    result: dict
 
 _ML_PIPELINE = os.path.abspath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "ml_pipeline")
@@ -44,7 +50,7 @@ def run_prediction(db: Session, airport: Airport):
     # Return cached prediction if still fresh
     cached = _pred_cache.get(airport.airport_id)
     if cached and (now.replace(tzinfo=None) - cached[2].replace(tzinfo=None)) < _PRED_TTL:
-        return cached[0], cached[1]
+        return PredictionResult(cached[0], cached[1])
 
     weather = weather_service.fetch_live(airport)
     weather_service.save_snapshot(db, airport.airport_id, weather)
@@ -94,7 +100,7 @@ def run_prediction(db: Session, airport: Airport):
     alert_service.create_alert(db, airport, window, result)
 
     _pred_cache[airport.airport_id] = (window, result, datetime.now(timezone.utc))
-    return window, result
+    return PredictionResult(window, result)
 
 
 def get_recent_predictions(db: Session, airport_id: int, limit: int = 48):

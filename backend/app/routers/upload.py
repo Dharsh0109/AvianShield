@@ -17,7 +17,8 @@ async def upload_synthetic_csv(file: UploadFile = File(...), db: Session = Depen
         raise HTTPException(status_code=400, detail="Only CSV files accepted")
 
     contents = await file.read()
-    df = pd.read_csv(io.BytesIO(contents))
+    with io.BytesIO(contents) as buf:
+        df = pd.read_csv(buf)
 
     required = {"airport_code", "time", "strike_occurred", "strike_probability",
                 "f_season", "f_dawn_dusk", "f_weather", "f_base"}

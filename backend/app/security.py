@@ -1,6 +1,6 @@
 """Password hashing, strict JWT verification, and database-backed authorization."""
 from datetime import datetime, timedelta, timezone
-import hashlib
+import hmac
 import secrets
 import uuid
 
@@ -40,7 +40,7 @@ def verify_password(password: str, hashed: str) -> bool:
 
 
 def digest(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
+    return hmac.new(settings.SECRET_KEY.get_secret_value().encode(), token.encode(), "sha256").hexdigest()
 
 
 def create_access_token(user: User, session: AuthSession) -> str:

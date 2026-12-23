@@ -1,6 +1,7 @@
 import os
 import json
-from datetime import date
+from datetime import date, timezone
+from datetime import datetime as dt
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.database import get_db
@@ -36,7 +37,7 @@ def get_metrics(db: Session = Depends(get_db)):
             recall=data["recall"],
             f1_score=data["f1_score"],
             pr_auc=data["pr_auc"],
-            evaluation_date=date.today(),
+            evaluation_date=dt.now(timezone.utc).date(),
         ))
         db.commit()
 

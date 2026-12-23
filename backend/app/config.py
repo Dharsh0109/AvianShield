@@ -3,7 +3,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    DATABASE_URL: str = "postgresql://user:password@localhost:5432/avianshield"
+    DATABASE_URL: str
     SECRET_KEY: SecretStr
     ENVIRONMENT: str = "development"
     JWT_ISSUER: str = "avianshield"
