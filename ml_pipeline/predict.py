@@ -5,6 +5,7 @@ Loads the trained model once and exposes predict() for FastAPI use.
 
 import os
 import logging
+import threading
 import joblib
 import numpy as np
 import pandas as pd
@@ -13,17 +14,23 @@ _HERE      = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(_HERE, "models", "avianshield_lgbm.pkl")
 logger = logging.getLogger(__name__)
 
-class _ModelStore:
-    def __init__(self):
-        self._artifact = None
 
-    def load(self):
-        if self._artifact is None:
-            self._artifact = joblib.load(MODEL_PATH)
-        return self._artifact
+def _create_model_loader():
+    artifact = None
+    lock = threading.Lock()
+
+    def load():
+        nonlocal artifact
+        if artifact is None:
+            with lock:
+                if artifact is None:
+                    artifact = joblib.load(MODEL_PATH)
+        return artifact
+
+    return load
 
 
-_store = _ModelStore()
+_load_model_artifact = _create_model_loader()
 
 
 def risk_level(prob: float) -> str:
@@ -39,7 +46,7 @@ def predict(features: dict) -> dict:
     Returns:
         {"probability": float, "risk_level": str, "top_factors": list}
     """
-    artifact     = _store.load()
+    artifact     = _load_model_artifact()
     model        = artifact["model"]
     feature_cols = artifact["feature_cols"]
 
