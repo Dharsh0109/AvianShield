@@ -1,4 +1,5 @@
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom'
 import Sidebar from './components/Sidebar'
 import Dashboard from './pages/Dashboard'
 import AirportOverview from './pages/AirportOverview'
@@ -8,6 +9,7 @@ import AlertManagement from './pages/AlertManagement'
 import SyntheticDataUpload from './pages/SyntheticDataUpload'
 import SystemStatus from './pages/SystemStatus'
 import Login from './pages/Login'
+import api, { clearToken, getToken, setToken } from './services/api'
 
 function AppLayout() {
   const location = useLocation()
@@ -31,11 +33,32 @@ function AppLayout() {
 }
 
 export default function App() {
+  const [authReady, setAuthReady] = useState(false)
+
+  useEffect(() => {
+    if (getToken()) {
+      setAuthReady(true)
+      return
+    }
+
+    api.post('/auth/refresh', {})
+      .then((res) => setToken(res.data.access_token))
+      .catch(() => clearToken())
+      .finally(() => setAuthReady(true))
+  }, [])
+
+  if (!authReady) {
+    return null
+  }
+
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<Login />} />
-        <Route path="/*"     element={<AppLayout />} />
+        <Route
+          path="/*"
+          element={getToken() ? <AppLayout /> : <Navigate to="/login" replace />}
+        />
       </Routes>
     </BrowserRouter>
   )

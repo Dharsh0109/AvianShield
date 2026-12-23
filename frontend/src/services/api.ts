@@ -10,12 +10,12 @@ export const clearToken = () => { _token = null }
 const api = axios.create({
   baseURL: '/api',
   timeout: 30000,
+  withCredentials: true,
 })
 
 api.interceptors.request.use(cfg => {
   if (_token) cfg.headers.Authorization = `Bearer ${_token}`
-  // Custom header forces browser to send a preflight (CORS), blocking cross-origin CSRF
-  cfg.headers['X-Requested-With'] = 'XMLHttpRequest'
+  cfg.headers['X-CSRF-Protection'] = '1'
   return cfg
 })
 
