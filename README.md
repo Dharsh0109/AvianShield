@@ -255,5 +255,3 @@ Password: admin
 This project is for educational and research purposes.
 
 ---
-
-*Built with ❤️ for aviation safety in India*

@@ -1,18 +1,28 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import api, { setToken, invalidateCache } from '../services/api'
 
 export default function Login() {
   const [email,    setEmail]    = useState('')
   const [password, setPassword] = useState('')
   const [error,    setError]    = useState<string | null>(null)
+  const [loading,  setLoading]  = useState(false)
   const navigate = useNavigate()
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (email === 'admin@avianshield.in' && password === 'admin') {
+    setError(null)
+    setLoading(true)
+    try {
+      // api instance automatically adds X-Requested-With for CSRF mitigation
+      const res = await api.post('/auth/login', { email, password })
+      setToken(res.data.access_token)
+      invalidateCache()
       navigate('/')
-    } else {
-      setError('Invalid credentials. Use admin@avianshield.in / admin')
+    } catch {
+      setError('Invalid credentials or server unavailable.')
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -85,8 +95,8 @@ export default function Login() {
               </div>
             )}
 
-            <button type="submit" className="btn-brand w-full py-2.5 rounded-xl mt-2">
-              Sign in to platform
+            <button type="submit" disabled={loading} className="btn-brand w-full py-2.5 rounded-xl mt-2">
+              {loading ? 'Signing in…' : 'Sign in to platform'}
             </button>
           </form>
         </div>

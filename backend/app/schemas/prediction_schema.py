@@ -29,4 +29,4 @@ class PredictionOut(BaseModel):
     model_version:         str
     top_factors:           List[TopFactor] = []
 
-    model_config = {"from_attributes": True}
+    model_config = {"from_attributes": True, "protected_namespaces": ()}

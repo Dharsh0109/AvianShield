@@ -4,6 +4,7 @@ from typing import List
 from app.database import get_db
 from app.services import airport_service
 from app.schemas.airport_schema import AirportOut, AirportCreate
+from app.security import require_roles
 
 router = APIRouter(prefix="/airports", tags=["airports"])
 
@@ -21,6 +22,6 @@ def get_airport(airport_id: int, db: Session = Depends(get_db)):
     return airport
 
 
-@router.post("", response_model=AirportOut, status_code=201)
+@router.post("", response_model=AirportOut, status_code=201, dependencies=[Depends(require_roles("admin"))])
 def create_airport(data: AirportCreate, db: Session = Depends(get_db)):
     return airport_service.create(db, data)

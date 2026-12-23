@@ -1,18 +1,32 @@
 import axios from 'axios'
 
+// In-memory token — not accessible to JS running in other origins (no XSS via localStorage)
+let _token: string | null = null
+
+export const setToken = (t: string) => { _token = t }
+export const getToken = () => _token
+export const clearToken = () => { _token = null }
+
 const api = axios.create({
   baseURL: '/api',
-  timeout: 15000,
+  timeout: 30000,
 })
 
-// ── Simple TTL cache (60 s) ───────────────────────────────────────────────────
+api.interceptors.request.use(cfg => {
+  if (_token) cfg.headers.Authorization = `Bearer ${_token}`
+  // Custom header forces browser to send a preflight (CORS), blocking cross-origin CSRF
+  cfg.headers['X-Requested-With'] = 'XMLHttpRequest'
+  return cfg
+})
+
+
 const _cache = new Map<string, { data: unknown; ts: number }>()
 const TTL = 60_000
 
 function cached<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
   const hit = _cache.get(key)
   if (hit && Date.now() - hit.ts < TTL) return Promise.resolve(hit.data as T)
-  return fetcher().then(data => { _cache.set(key, { data, ts: Date.now() }); return data })
+  return fetcher().then(data => { _cache.set(key, { data, ts: Date.now() }); return data }).catch(err => { _cache.delete(key); throw err })
 }
 
 export function invalidateCache(prefix?: string) {
@@ -20,7 +34,7 @@ export function invalidateCache(prefix?: string) {
   _cache.forEach((_, k) => { if (k.startsWith(prefix)) _cache.delete(k) })
 }
 
-// ── Types ────────────────────────────────────────────────────────────────────
+
 
 export interface Airport {
   airport_id:      number
@@ -92,7 +106,7 @@ export interface ModelMetrics {
   confusion_matrix: number[][]
 }
 
-// ── Airports ─────────────────────────────────────────────────────────────────
+
 
 export const getAirports = () =>
   cached('airports', () => api.get<Airport[]>('/airports').then(r => r.data))
@@ -100,7 +114,7 @@ export const getAirports = () =>
 export const getAirport = (id: number) =>
   cached(`airport:${id}`, () => api.get<Airport>(`/airports/${id}`).then(r => r.data))
 
-// ── Weather ──────────────────────────────────────────────────────────────────
+
 
 export const getWeather = (id: number, limit = 24) =>
   cached(`weather:${id}:${limit}`, () => api.get<WeatherSnapshot[]>(`/airports/${id}/weather`, { params: { limit } }).then(r => r.data))
@@ -108,7 +122,6 @@ export const getWeather = (id: number, limit = 24) =>
 export const getLiveWeather = (id: number) =>
   api.get(`/airports/${id}/weather/live`).then(r => r.data)
 
-// ── Predictions ──────────────────────────────────────────────────────────────
 
 export const getRisk = (id: number) =>
   cached(`risk:${id}`, () => api.get<Prediction>(`/airports/${id}/risk`).then(r => r.data))
@@ -119,7 +132,6 @@ export const postPredict = (body: PredictRequest) =>
 export const getPredictionHistory = (id: number, limit = 48) =>
   cached(`history:${id}:${limit}`, () => api.get<Prediction[]>(`/airports/${id}/predictions`, { params: { limit } }).then(r => r.data))
 
-// ── Alerts ───────────────────────────────────────────────────────────────────
 
 export const getAlerts = (limit = 100) =>
   cached(`alerts:${limit}`, () => api.get<DispatchAlert[]>('/alerts', { params: { limit } }).then(r => r.data))
@@ -132,7 +144,7 @@ export const patchAlertStatus = (alertId: number, status: string) => {
   return api.patch<DispatchAlert>(`/alerts/${alertId}`, { status }).then(r => r.data)
 }
 
-// ── Upload ───────────────────────────────────────────────────────────────────
+
 
 export const uploadCSV = (file: File) => {
   const form = new FormData()
@@ -140,7 +152,7 @@ export const uploadCSV = (file: File) => {
   return api.post('/upload', form).then(r => r.data)
 }
 
-// ── Metrics ──────────────────────────────────────────────────────────────────
+
 
 export const getMetrics = () =>
   cached('metrics', () => api.get<ModelMetrics>('/model/metrics').then(r => r.data))

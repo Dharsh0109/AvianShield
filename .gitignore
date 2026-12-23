@@ -34,3 +34,10 @@ Thumbs.db
 
 # Alembic — keep versions/ but not pycache
 backend/alembic/versions/__pycache__/
+
+.venv311/
+.venv/
+venv/
+.env
+__pycache__/
+*.pkl
