@@ -4,12 +4,14 @@ Loads the trained model once and exposes predict() for FastAPI use.
 """
 
 import os
+import logging
 import joblib
 import numpy as np
 import pandas as pd
 
 _HERE      = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(_HERE, "models", "avianshield_lgbm.pkl")
+logger = logging.getLogger(__name__)
 
 class _ModelStore:
     def __init__(self):
@@ -52,8 +54,10 @@ def predict(features: dict) -> dict:
         vals  = shap_values[0] if isinstance(shap_values, list) else shap_values[0]
         pairs = sorted(zip(feature_cols, vals), key=lambda x: abs(x[1]), reverse=True)
         top_factors = [{"feature": k, "shap_value": round(float(v), 5)} for k, v in pairs[:5]]
+    except (ImportError, ModuleNotFoundError):
+        logger.warning("SHAP is unavailable; top factors will be omitted")
     except Exception:
-        pass
+        logger.exception("Failed to compute SHAP top factors; top factors will be omitted")
 
     return {
         "probability": round(prob, 6),
