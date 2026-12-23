@@ -11,14 +11,17 @@ import pandas as pd
 _HERE      = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(_HERE, "models", "avianshield_lgbm.pkl")
 
-_artifact = None
+class _ModelStore:
+    def __init__(self):
+        self._artifact = None
+
+    def load(self):
+        if self._artifact is None:
+            self._artifact = joblib.load(MODEL_PATH)
+        return self._artifact
 
 
-def _load():
-    global _artifact
-    if _artifact is None:
-        _artifact = joblib.load(MODEL_PATH)
-    return _artifact
+_store = _ModelStore()
 
 
 def risk_level(prob: float) -> str:
@@ -34,7 +37,7 @@ def predict(features: dict) -> dict:
     Returns:
         {"probability": float, "risk_level": str, "top_factors": list}
     """
-    artifact     = _load()
+    artifact     = _store.load()
     model        = artifact["model"]
     feature_cols = artifact["feature_cols"]
 
