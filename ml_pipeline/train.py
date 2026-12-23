@@ -5,6 +5,7 @@ Output: ml_pipeline/models/avianshield_lgbm.pkl
 
 import os
 import sys
+from typing import NamedTuple
 import joblib
 import pandas as pd
 from lightgbm import LGBMClassifier
@@ -19,7 +20,20 @@ INPUT_CSV  = os.path.join(_HERE, "data", "processed", "india_synthetic_strikes.c
 MODEL_PATH = os.path.join(_HERE, "models", "avianshield_lgbm.pkl")
 
 
-def load_and_split(csv_path: str):
+class SplitData(NamedTuple):
+    X_train: pd.DataFrame
+    y_train: pd.Series
+    X_test: pd.DataFrame
+    y_test: pd.Series
+
+
+class TrainingResult(NamedTuple):
+    model: LGBMClassifier
+    X_test: pd.DataFrame
+    y_test: pd.Series
+
+
+def load_and_split(csv_path: str) -> SplitData:
     df = pd.read_csv(csv_path)
     df = build_features(df)
     df["time"] = pd.to_datetime(df["time"])
@@ -34,11 +48,15 @@ def load_and_split(csv_path: str):
 
     print(f"Train: {len(train):,} rows | Test: {len(test):,} rows")
     print(f"Train positive rate: {y_train.mean():.4f} | Test: {y_test.mean():.4f}")
-    return X_train, y_train, X_test, y_test
+    return SplitData(X_train, y_train, X_test, y_test)
 
 
-def train(csv_path: str = INPUT_CSV, model_path: str = MODEL_PATH):
-    X_train, y_train, X_test, y_test = load_and_split(csv_path)
+def train(csv_path: str = INPUT_CSV, model_path: str = MODEL_PATH) -> TrainingResult:
+    split = load_and_split(csv_path)
+    X_train = split.X_train
+    y_train = split.y_train
+    X_test = split.X_test
+    y_test = split.y_test
 
     pos       = y_train.sum()
     neg       = (y_train == 0).sum()
@@ -65,7 +83,7 @@ def train(csv_path: str = INPUT_CSV, model_path: str = MODEL_PATH):
     os.makedirs(os.path.dirname(model_path), exist_ok=True)
     joblib.dump({"model": model, "feature_cols": FEATURE_COLS}, model_path)
     print(f"\nModel saved -> {model_path}")
-    return model, X_test, y_test
+    return TrainingResult(model, X_test, y_test)
 
 
 if __name__ == "__main__":
