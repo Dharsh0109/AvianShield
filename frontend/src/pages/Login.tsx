@@ -31,7 +31,8 @@ export default function Login() {
         } else if (err.code === 'ERR_NETWORK') {
           setError('Cannot reach the backend. Start it on port 8000.')
         } else {
-          setError('Login failed. Please try again.')
+          const detail = err.response?.data?.detail
+          setError(typeof detail === 'string' ? detail : 'Login failed. Please try again.')
         }
       } else {
         setError('Login failed unexpectedly.')

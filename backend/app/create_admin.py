@@ -19,11 +19,20 @@ def main():
     except ValidationError:
         raise SystemExit("Enter a valid email and a password of 12-128 characters")
     with SessionLocal() as db:
-        if db.query(User).filter(User.email == str(body.email)).first():
-            raise SystemExit("Account already exists; no changes made")
-        db.add(User(email=str(body.email), hashed_password=password_hash.hash(body.password), role="admin"))
+        user = db.query(User).filter(User.email == str(body.email)).first()
+        if user:
+            confirm = input("Account exists. Reset this account's password? [y/N]: ").strip().lower()
+            if confirm != "y":
+                raise SystemExit("No changes made")
+            user.hashed_password = password_hash.hash(body.password)
+            user.role = "admin"
+            user.is_active = True
+            user.failed_login_attempts = 0
+            user.locked_until = None
+        else:
+            db.add(User(email=str(body.email), hashed_password=password_hash.hash(body.password), role="admin"))
         db.commit()
-    print("Administrator created. Sign in with the credentials you supplied.")
+    print("Administrator credentials are ready. Sign in with the credentials you supplied.")
 
 
 if __name__ == "__main__":
