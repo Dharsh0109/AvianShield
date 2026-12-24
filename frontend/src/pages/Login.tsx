@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import axios from 'axios'
 import { useNavigate } from 'react-router-dom'
 import api, { setToken, invalidateCache } from '../services/api'
 
@@ -14,13 +15,27 @@ export default function Login() {
     setError(null)
     setLoading(true)
     try {
-      // api instance automatically adds X-Requested-With for CSRF mitigation
+      // api instance automatically adds the CSRF protection header
       const res = await api.post('/auth/login', { email, password })
       setToken(res.data.access_token)
       invalidateCache()
       navigate('/')
-    } catch {
-      setError('Invalid credentials or server unavailable.')
+    } catch (err) {
+      if (axios.isAxiosError(err)) {
+        if (err.response?.status === 401) {
+          setError('Invalid email or password.')
+        } else if (err.response?.status === 403) {
+          setError('Login request was blocked. Restart the frontend and retry.')
+        } else if (err.response?.status === 422) {
+          setError('Enter a valid email address and password.')
+        } else if (err.code === 'ERR_NETWORK') {
+          setError('Cannot reach the backend. Start it on port 8000.')
+        } else {
+          setError('Login failed. Please try again.')
+        }
+      } else {
+        setError('Login failed unexpectedly.')
+      }
     } finally {
       setLoading(false)
     }
