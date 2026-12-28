@@ -11,7 +11,8 @@ import {
 
 export default function AirportOverview() {
   const { id } = useParams<{ id: string }>()
-  const airportId = Number(id)
+  const airportId = id && /^\d+$/.test(id) ? Number(id) : null
+  const validAirportId = airportId !== null && Number.isSafeInteger(airportId) && airportId > 0
 
   const [airport,    setAirport]    = useState<Airport | null>(null)
   const [prediction, setPrediction] = useState<Prediction | null>(null)
@@ -21,7 +22,18 @@ export default function AirportOverview() {
   const [error,      setError]      = useState<string | null>(null)
 
   useEffect(() => {
-    if (!airportId) return
+    setLoading(true)
+    setAirport(null)
+    setPrediction(null)
+    setWeather(null)
+    setHistory([])
+    setError(null)
+
+    if (!validAirportId || airportId === null) {
+      setError('No airport selected. Please choose an airport from the Dashboard.')
+      setLoading(false)
+      return
+    }
     setLoading(true)
     Promise.all([
       getAirport(airportId),
@@ -32,9 +44,26 @@ export default function AirportOverview() {
       .then(([a, p, w, h]) => { setAirport(a); setPrediction(p); setWeather(w[0] ?? null); setHistory(h) })
       .catch(() => setError('Failed to load airport data.'))
       .finally(() => setLoading(false))
-  }, [airportId])
+  }, [airportId, validAirportId])
 
-  if (error) return <div className="flex-1 p-6 text-red-500 text-sm">{error}</div>
+  if (error) {
+    return (
+      <div className="flex-1 flex flex-col">
+        <TopNavbar title="Airport Overview" />
+        <main className="flex-1 p-6">
+          <Link to="/" className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-brand-500 transition-colors mb-5">
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+            Back to Dashboard
+          </Link>
+          <div className="glass rounded-2xl p-6 text-sm text-slate-600">
+            {error}
+          </div>
+        </main>
+      </div>
+    )
+  }
 
   const title = airport ? `${airport.airport_code} — ${airport.airport_name}` : 'Loading…'
   const subtitle = airport
