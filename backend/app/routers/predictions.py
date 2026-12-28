@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
 from app.database import get_db
-from app.services import airport_service, prediction_service
+from app.services import airport_service, prediction_service, weather_service
 from app.schemas.prediction_schema import PredictionOut, PredictRequest
 
 router = APIRouter(tags=["predictions"])
@@ -37,6 +37,9 @@ def predict_manual(req: PredictRequest, db: Session = Depends(get_db)):
     airport = airport_service.get_by_id(db, req.airport_id)
     if not airport:
         raise HTTPException(status_code=404, detail="Airport not found")
+    vis_roll3, wind_roll3 = weather_service.get_rolling_weather(
+        db, airport.airport_id, req.visibility, req.wind_speed,
+    )
 
     result = ml_service.run_inference(
         temperature=req.temperature,
@@ -47,6 +50,8 @@ def predict_manual(req: PredictRequest, db: Session = Depends(get_db)):
         hour=req.hour,
         month=req.month,
         habitat_profile=airport.habitat_profile,
+        vis_roll3=vis_roll3,
+        wind_roll3=wind_roll3,
     )
 
     now = datetime.now(timezone.utc).replace(tzinfo=None)

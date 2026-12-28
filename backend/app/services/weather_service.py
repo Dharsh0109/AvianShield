@@ -86,3 +86,24 @@ def get_recent_snapshots(db: Session, airport_id: int, limit: int = 24):
         .limit(limit)
         .all()
     )
+
+
+def get_rolling_weather(
+    db: Session,
+    airport_id: int,
+    visibility: float | None = None,
+    wind_speed: float | None = None,
+) -> tuple[float | None, float | None]:
+    """Get 3-snapshot rolling visibility and wind averages for model inference."""
+    snapshots = get_recent_snapshots(db, airport_id, 3)
+    visibility_values = [snapshot.visibility for snapshot in snapshots if snapshot.visibility is not None]
+    wind_values = [snapshot.wind_speed for snapshot in snapshots if snapshot.wind_speed is not None]
+
+    if visibility is not None:
+        visibility_values.insert(0, visibility)
+    if wind_speed is not None:
+        wind_values.insert(0, wind_speed)
+
+    vis_roll3 = sum(visibility_values[:3]) / len(visibility_values[:3]) if visibility_values else None
+    wind_roll3 = sum(wind_values[:3]) / len(wind_values[:3]) if wind_values else None
+    return vis_roll3, wind_roll3

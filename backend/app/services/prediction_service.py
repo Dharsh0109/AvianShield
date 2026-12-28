@@ -63,6 +63,7 @@ def run_prediction(db: Session, airport: Airport):
 
     weather = weather_service.fetch_live(airport)
     weather_service.save_snapshot(db, airport.airport_id, weather)
+    vis_roll3, wind_roll3 = weather_service.get_rolling_weather(db, airport.airport_id)
 
     obs_time      = weather["observation_time"]
     hour          = obs_time.hour
@@ -86,6 +87,8 @@ def run_prediction(db: Session, airport: Airport):
         habitat_profile=airport.habitat_profile,
         strikes_24h=0.0,
         strikes_7d=0.0,
+        vis_roll3=vis_roll3,
+        wind_roll3=wind_roll3,
         f_season=f_season,
         f_dawn_dusk=f_dawn_dusk,
         f_weather=f_weather,
