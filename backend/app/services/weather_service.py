@@ -1,4 +1,5 @@
 from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo
 import requests
 from sqlalchemy.orm import Session
 from app.models.airport import Airport
@@ -9,6 +10,22 @@ _BASE_URL = "https://api.open-meteo.com/v1/forecast"
 # ── Server-side weather cache (30 min TTL) ────────────────────────────────────
 _weather_cache: dict[int, tuple[dict, datetime]] = {}
 _WEATHER_TTL = timedelta(minutes=30)
+_FORECAST_ZONE = ZoneInfo("Asia/Kolkata")
+
+
+def _nearest_hour_index(times: list[str], now: datetime) -> int:
+    """Choose the forecast entry for the current Kolkata hour."""
+    if not times:
+        raise ValueError("Open-Meteo returned an empty hourly forecast")
+
+    local_now = now.astimezone(_FORECAST_ZONE).replace(tzinfo=None)
+    target = local_now.replace(minute=0, second=0, microsecond=0)
+    parsed_times = [datetime.fromisoformat(value) for value in times]
+
+    return min(
+        range(len(parsed_times)),
+        key=lambda idx: abs(parsed_times[idx] - target),
+    )
 
 
 def fetch_live(airport: Airport) -> dict:
@@ -30,7 +47,7 @@ def fetch_live(airport: Airport) -> dict:
     r.raise_for_status()
     data = r.json()["hourly"]
 
-    idx = -1
+    idx = _nearest_hour_index(data["time"], now)
     result = {
         "observation_time": datetime.fromisoformat(data["time"][idx]),
         "temperature":      data["temperature_2m"][idx],
