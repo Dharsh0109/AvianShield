@@ -1,14 +1,23 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import axios from 'axios'
 import { useNavigate } from 'react-router-dom'
 import api, { setToken, invalidateCache } from '../services/api'
 
-export default function Login() {
+interface LoginProps {
+  initialError?: string | null
+  onAuthenticated: () => void
+}
+
+export default function Login({ initialError = null, onAuthenticated }: LoginProps) {
   const [email,    setEmail]    = useState('')
   const [password, setPassword] = useState('')
-  const [error,    setError]    = useState<string | null>(null)
+  const [error,    setError]    = useState<string | null>(initialError)
   const [loading,  setLoading]  = useState(false)
   const navigate = useNavigate()
+
+  useEffect(() => {
+    setError(initialError)
+  }, [initialError])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -19,6 +28,7 @@ export default function Login() {
       const res = await api.post('/auth/login', { email, password })
       setToken(res.data.access_token)
       invalidateCache()
+      onAuthenticated()
       navigate('/')
     } catch (err) {
       if (axios.isAxiosError(err)) {

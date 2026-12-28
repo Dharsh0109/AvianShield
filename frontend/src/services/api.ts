@@ -1,4 +1,5 @@
 import axios from 'axios'
+import type { AxiosRequestConfig } from 'axios'
 
 // In-memory token — not accessible to JS running in other origins (no XSS via localStorage)
 let _token: string | null = null
@@ -6,6 +7,17 @@ let _token: string | null = null
 export const setToken = (t: string) => { _token = t }
 export const getToken = () => _token
 export const clearToken = () => { _token = null }
+
+let _refreshPromise: Promise<string> | null = null
+
+export const refreshAccessToken = (): Promise<string> => {
+  if (_refreshPromise) return _refreshPromise
+
+  _refreshPromise = api.post('/auth/refresh', {})
+    .then(res => res.data.access_token as string)
+    .finally(() => { _refreshPromise = null })
+  return _refreshPromise
+}
 
 const api = axios.create({
   baseURL: '/api',
@@ -18,6 +30,36 @@ api.interceptors.request.use(cfg => {
   cfg.headers['X-CSRF-Protection'] = '1'
   return cfg
 })
+
+api.interceptors.response.use(
+  response => response,
+  async error => {
+    const responseConfig = error.config as (AxiosRequestConfig & { _retry?: boolean }) | undefined
+    if (
+      axios.isAxiosError(error)
+      && error.response?.status === 401
+      && responseConfig
+      && !responseConfig._retry
+      && responseConfig.url !== '/auth/login'
+      && responseConfig.url !== '/auth/refresh'
+    ) {
+      responseConfig._retry = true
+      try {
+        const accessToken = await refreshAccessToken()
+        setToken(accessToken)
+        responseConfig.headers = {
+          ...responseConfig.headers,
+          Authorization: `Bearer ${accessToken}`,
+        }
+        return api.request(responseConfig)
+      } catch {
+        clearToken()
+        window.dispatchEvent(new Event('avianshield:auth-expired'))
+      }
+    }
+    return Promise.reject(error)
+  },
+)
 
 
 const _cache = new Map<string, { data: unknown; ts: number }>()

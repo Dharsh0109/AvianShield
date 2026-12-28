@@ -9,7 +9,8 @@ import AlertManagement from './pages/AlertManagement'
 import SyntheticDataUpload from './pages/SyntheticDataUpload'
 import SystemStatus from './pages/SystemStatus'
 import Login from './pages/Login'
-import api, { clearToken, getToken, setToken } from './services/api'
+import { clearToken, getToken, refreshAccessToken, setToken } from './services/api'
+import axios from 'axios'
 
 function AppLayout() {
   const location = useLocation()
@@ -33,31 +34,72 @@ function AppLayout() {
 }
 
 export default function App() {
-  const [authReady, setAuthReady] = useState(false)
+  const [authStatus, setAuthStatus] = useState<'checking' | 'authenticated' | 'unauthenticated'>('checking')
+  const [authMessage, setAuthMessage] = useState<string | null>(null)
 
   useEffect(() => {
     if (getToken()) {
-      setAuthReady(true)
+      setAuthStatus('authenticated')
       return
     }
 
-    api.post('/auth/refresh', {})
-      .then((res) => setToken(res.data.access_token))
-      .catch(() => clearToken())
-      .finally(() => setAuthReady(true))
+    refreshAccessToken()
+      .then((accessToken) => {
+        setToken(accessToken)
+        setAuthMessage(null)
+        setAuthStatus('authenticated')
+      })
+      .catch((err) => {
+        clearToken()
+        setAuthStatus('unauthenticated')
+        if (axios.isAxiosError(err)) {
+          if (err.code === 'ERR_NETWORK') {
+            setAuthMessage('Cannot reach the backend. Start it on port 8000 and refresh the page.')
+          } else if (err.response?.status === 401) {
+            setAuthMessage('Your session has expired. Please sign in again.')
+          } else if (err.response?.status === 503) {
+            setAuthMessage('The authentication service is unavailable. Please try again.')
+          } else {
+            setAuthMessage('Session recovery failed. Please sign in again.')
+          }
+        } else {
+          setAuthMessage('Session recovery failed. Please sign in again.')
+        }
+      })
+
+    const handleAuthExpired = () => {
+      clearToken()
+      setAuthStatus('unauthenticated')
+      setAuthMessage('Your session has expired. Please sign in again.')
+    }
+    window.addEventListener('avianshield:auth-expired', handleAuthExpired)
+    return () => window.removeEventListener('avianshield:auth-expired', handleAuthExpired)
   }, [])
 
-  if (!authReady) {
+  if (authStatus === 'checking') {
     return null
   }
 
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/login" element={<Login />} />
+        <Route
+          path="/login"
+          element={authStatus === 'authenticated'
+            ? <Navigate to="/" replace />
+            : <Login
+                initialError={authMessage}
+                onAuthenticated={() => {
+                  setAuthMessage(null)
+                  setAuthStatus('authenticated')
+                }}
+              />}
+        />
         <Route
           path="/*"
-          element={getToken() ? <AppLayout /> : <Navigate to="/login" replace />}
+          element={authStatus === 'authenticated'
+            ? <AppLayout />
+            : <Navigate to="/login" replace />}
         />
       </Routes>
     </BrowserRouter>

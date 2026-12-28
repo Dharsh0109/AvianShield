@@ -141,6 +141,7 @@ Create a `.env` file:
 DATABASE_URL=postgresql://postgres:<password>@localhost:5432/avianshield
 SECRET_KEY=changeme
 ENVIRONMENT=development
+COOKIE_SAMESITE=lax
 ```
 
 Run migrations and seed airports:

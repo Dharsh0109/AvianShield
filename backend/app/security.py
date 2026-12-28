@@ -100,13 +100,17 @@ def browser_request(request: Request):
 def set_refresh_cookie(response: Response, token: str, expires_at: datetime):
     response.set_cookie(
         COOKIE_NAME, token, httponly=True, secure=settings.COOKIE_SECURE,
-        samesite="strict", path="/", max_age=max(0, int((aware(expires_at) - now_utc()).total_seconds())),
+        samesite=settings.COOKIE_SAMESITE, path="/",
+        max_age=max(0, int((aware(expires_at) - now_utc()).total_seconds())),
     )
     response.headers["Cache-Control"] = "no-store"
 
 
 def clear_refresh_cookie(response: Response):
-    response.delete_cookie(COOKIE_NAME, path="/", secure=settings.COOKIE_SECURE, httponly=True, samesite="strict")
+    response.delete_cookie(
+        COOKIE_NAME, path="/", secure=settings.COOKIE_SECURE,
+        httponly=True, samesite=settings.COOKIE_SAMESITE,
+    )
     response.headers["Cache-Control"] = "no-store"
 
 

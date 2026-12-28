@@ -59,17 +59,6 @@ def login(body: LoginRequest, response: Response, db: Session = Depends(get_db))
     db.commit()
     set_refresh_cookie(response, refresh, session.expires_at)
     return token_response(user, session)
-    user.failed_login_attempts = 0
-    user.locked_until = None
-    refresh = secrets.token_urlsafe(48)
-    session = AuthSession(
-        id=str(uuid.uuid4()), user_id=user.id, refresh_hash=digest(refresh),
-        expires_at=now + timedelta(days=settings.REFRESH_TOKEN_DAYS),
-    )
-    db.add(session)
-    db.commit()
-    set_refresh_cookie(response, refresh, session.expires_at)
-    return token_response(user, session)
 
 
 @router.post("/refresh", response_model=TokenResponse, dependencies=[Depends(browser_request)])
