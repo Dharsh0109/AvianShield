@@ -24,6 +24,13 @@ _pred_cache: dict[int, tuple[PredictionWindow, dict, datetime]] = {}
 _PRED_TTL = timedelta(minutes=5)
 
 
+def _utc(value: datetime) -> datetime:
+    """Normalize a timestamp to an aware UTC datetime."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
 def _domain_factors(hour: int, month: int, profile: str, visibility: float, wind_speed: float, precipitation: float):
     from data_generation.synthetic_strike_generator import _season, _dawn_dusk, _base
 
@@ -49,8 +56,10 @@ def run_prediction(db: Session, airport: Airport):
 
     # Return cached prediction if still fresh
     cached = _pred_cache.get(airport.airport_id)
-    if cached and (now.replace(tzinfo=None) - cached[2].replace(tzinfo=None)) < _PRED_TTL:
-        return PredictionResult(cached[0], cached[1])
+    if cached:
+        cache_age = now - _utc(cached[2])
+        if timedelta(0) <= cache_age < _PRED_TTL:
+            return PredictionResult(cached[0], cached[1])
 
     weather = weather_service.fetch_live(airport)
     weather_service.save_snapshot(db, airport.airport_id, weather)

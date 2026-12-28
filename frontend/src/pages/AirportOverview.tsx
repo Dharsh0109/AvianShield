@@ -35,15 +35,15 @@ export default function AirportOverview() {
       return
     }
     setLoading(true)
-    Promise.all([
-      getAirport(airportId),
-      getRisk(airportId),
-      getWeather(airportId, 1),
-      getPredictionHistory(airportId, 24),
-    ])
-      .then(([a, p, w, h]) => { setAirport(a); setPrediction(p); setWeather(w[0] ?? null); setHistory(h) })
+    getAirport(airportId)
+      .then(setAirport)
       .catch(() => setError('Failed to load airport data.'))
-      .finally(() => setLoading(false))
+
+    Promise.allSettled([
+      getRisk(airportId).then(setPrediction),
+      getWeather(airportId, 1).then(w => setWeather(w[0] ?? null)),
+      getPredictionHistory(airportId, 24).then(setHistory),
+    ]).finally(() => setLoading(false))
   }, [airportId, validAirportId])
 
   if (error) {

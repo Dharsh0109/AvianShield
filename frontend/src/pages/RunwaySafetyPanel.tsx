@@ -22,13 +22,22 @@ export default function RunwaySafetyPanel() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    getAirports().then(async airports => {
-      const settled = await Promise.allSettled(airports.map(a => getRisk(a.airport_id)))
-      const result: Row[] = []
-      settled.forEach((r, i) => { if (r.status === 'fulfilled') result.push({ airport: airports[i], prediction: r.value }) })
-      result.sort((a, b) => b.prediction.predicted_probability - a.prediction.predicted_probability)
-      setRows(result)
-    }).finally(() => setLoading(false))
+    getAirports()
+      .then(airports => {
+        setLoading(false)
+        airports.forEach(async airport => {
+          try {
+            const prediction = await getRisk(airport.airport_id)
+            setRows(current => [
+              ...current,
+              { airport, prediction },
+            ].sort((a, b) => b.prediction.predicted_probability - a.prediction.predicted_probability))
+          } catch {
+            // Keep rendering the other airports when one live prediction fails.
+          }
+        })
+      })
+      .catch(() => setLoading(false))
   }, [])
 
   return (

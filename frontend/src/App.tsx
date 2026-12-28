@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import Sidebar from './components/Sidebar'
 import Dashboard from './pages/Dashboard'
 import AirportOverview from './pages/AirportOverview'
@@ -13,11 +13,10 @@ import { clearToken, getToken, refreshAccessToken, setToken } from './services/a
 import axios from 'axios'
 
 function AppLayout() {
-  const location = useLocation()
   return (
     <div className="flex min-h-screen bg-page-gradient">
       <Sidebar />
-      <div key={location.pathname} className="flex-1 flex flex-col min-w-0 page-enter">
+      <div className="flex-1 flex flex-col min-w-0 page-enter">
         <Routes>
           <Route path="/"              element={<Dashboard />} />
           <Route path="/airports"      element={<AirportOverview />} />

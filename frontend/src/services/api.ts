@@ -63,12 +63,20 @@ api.interceptors.response.use(
 
 
 const _cache = new Map<string, { data: unknown; ts: number }>()
+const _inFlight = new Map<string, Promise<unknown>>()
 const TTL = 60_000
 
 function cached<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
   const hit = _cache.get(key)
   if (hit && Date.now() - hit.ts < TTL) return Promise.resolve(hit.data as T)
-  return fetcher().then(data => { _cache.set(key, { data, ts: Date.now() }); return data }).catch(err => { _cache.delete(key); throw err })
+  const pending = _inFlight.get(key) as Promise<T> | undefined
+  if (pending) return pending
+
+  const request = fetcher()
+    .then(data => { _cache.set(key, { data, ts: Date.now() }); return data })
+    .finally(() => { _inFlight.delete(key) })
+  _inFlight.set(key, request)
+  return request
 }
 
 export function invalidateCache(prefix?: string) {

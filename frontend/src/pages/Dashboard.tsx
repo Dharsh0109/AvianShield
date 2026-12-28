@@ -33,15 +33,26 @@ export default function Dashboard() {
 
   useEffect(() => {
     getAirports()
-      .then(async list => {
+      .then(list => {
         setAirports(list)
-        const entries = await Promise.allSettled(list.map(a => getRisk(a.airport_id)))
-        const map: RiskMap = {}
-        entries.forEach((r, i) => { if (r.status === 'fulfilled') map[list[i].airport_id] = r.value })
-        setRisks(map)
+        setLoading(false)
+
+        list.forEach(async airport => {
+          try {
+            const prediction = await getRisk(airport.airport_id)
+            setRisks(current => ({
+              ...current,
+              [airport.airport_id]: prediction,
+            }))
+          } catch {
+            // Airport cards remain usable when an individual live prediction fails.
+          }
+        })
       })
-      .catch(() => setError('Could not reach the AvianShield API. Is the backend running?'))
-      .finally(() => setLoading(false))
+      .catch(() => {
+        setLoading(false)
+        setError('Could not reach the AvianShield API. Is the backend running?')
+      })
   }, [])
 
   const mapData = airports.map(a => ({
