@@ -56,7 +56,7 @@ export default function App() {
           if (err.code === 'ERR_NETWORK') {
             setAuthMessage('Cannot reach the backend. Start it on port 8000 and refresh the page.')
           } else if (err.response?.status === 401) {
-            setAuthMessage('Your session has expired. Please sign in again.')
+            setAuthMessage(null)
           } else if (err.response?.status === 503) {
             setAuthMessage('The authentication service is unavailable. Please try again.')
           } else {

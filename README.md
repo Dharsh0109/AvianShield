@@ -244,10 +244,14 @@ ml_pipeline/
 
 ## 🔐 Default Login
 
+There is no built-in password. Create or reset an administrator locally:
+
+```powershell
+cd backend
+python -m app.create_admin
 ```
-Email:    admin@avianshield.in
-Password: admin
-```
+
+Enter an email address and a password containing at least 12 characters.
 
 ---
 
