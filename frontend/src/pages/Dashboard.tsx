@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import axios from 'axios'
 import TopNavbar from '../components/TopNavbar'
 import AirportCard from '../components/AirportCard'
 import MapPanel from '../components/MapPanel'
@@ -30,29 +31,64 @@ export default function Dashboard() {
   const [risks,    setRisks]    = useState<RiskMap>({})
   const [loading,  setLoading]  = useState(true)
   const [error,    setError]    = useState<string | null>(null)
+  const [riskFailures, setRiskFailures] = useState(0)
 
   useEffect(() => {
+    let cancelled = false
     getAirports()
       .then(list => {
+        if (cancelled) return
         setAirports(list)
         setLoading(false)
 
-        list.forEach(async airport => {
-          try {
-            const prediction = await getRisk(airport.airport_id)
-            setRisks(current => ({
-              ...current,
-              [airport.airport_id]: prediction,
-            }))
-          } catch {
-            // Airport cards remain usable when an individual live prediction fails.
+        let nextIndex = 0
+        let failedCount = 0
+        const loadRisk = async (airport: Airport) => {
+          for (let attempt = 0; attempt < 3; attempt += 1) {
+            try {
+              const prediction = await getRisk(airport.airport_id)
+              if (!cancelled) {
+                setRisks(current => ({
+                  ...current,
+                  [airport.airport_id]: prediction,
+                }))
+              }
+              return
+            } catch (requestError) {
+              const retryable = axios.isAxiosError(requestError) && (
+                !requestError.response
+                || requestError.response.status === 408
+                || requestError.response.status === 429
+                || requestError.response.status >= 500
+              )
+              if (!retryable || attempt === 2) {
+                failedCount += 1
+                return
+              }
+              await new Promise(resolve => setTimeout(resolve, 400 * (2 ** attempt)))
+            }
           }
+        }
+        const worker = async () => {
+          while (!cancelled) {
+            const index = nextIndex
+            nextIndex += 1
+            if (index >= list.length) return
+            await loadRisk(list[index])
+          }
+        }
+        const workers = Array.from({ length: Math.min(3, list.length) }, () => worker())
+        Promise.all(workers).then(() => {
+          if (!cancelled) setRiskFailures(failedCount)
         })
       })
       .catch(() => {
-        setLoading(false)
-        setError('Could not reach the AvianShield API. Is the backend running?')
+        if (!cancelled) {
+          setLoading(false)
+          setError('Could not reach the AvianShield API. Is the backend running?')
+        }
       })
+    return () => { cancelled = true }
   }, [])
 
   const mapData = airports.map(a => ({
@@ -74,6 +110,11 @@ export default function Dashboard() {
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             {error}
+          </div>
+        )}
+        {riskFailures > 0 && (
+          <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-700">
+            Risk predictions could not be loaded for {riskFailures} airport{riskFailures === 1 ? '' : 's'} after retrying.
           </div>
         )}
 
