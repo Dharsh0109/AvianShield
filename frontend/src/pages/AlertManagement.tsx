@@ -9,17 +9,29 @@ export default function AlertManagement() {
   const [alerts,  setAlerts]  = useState<DispatchAlert[]>([])
   const [filter,  setFilter]  = useState<string>('all')
   const [loading, setLoading] = useState(true)
+  const [error,   setError]   = useState<string | null>(null)
 
-  const load = () => {
+  const load = async () => {
     setLoading(true)
-    getAlerts(200).then(setAlerts).finally(() => setLoading(false))
+    setError(null)
+    try {
+      setAlerts(await getAlerts(200))
+    } catch {
+      setError('Could not refresh alerts. The displayed data may be out of date.')
+    } finally {
+      setLoading(false)
+    }
   }
 
-  useEffect(load, [])
+  useEffect(() => { void load() }, [])
 
   const handleStatus = async (alertId: number, status: string) => {
-    await patchAlertStatus(alertId, status)
-    load()
+    try {
+      await patchAlertStatus(alertId, status)
+      await load()
+    } catch {
+      setError('Could not update the alert status. Please try again.')
+    }
   }
 
   const filtered = filter === 'all' ? alerts : alerts.filter(a => a.status === filter)
@@ -29,6 +41,19 @@ export default function AlertManagement() {
     <div className="flex-1 flex flex-col overflow-auto">
       <TopNavbar title="Alert Management" subtitle="Review and action all dispatch alerts" />
       <main className="flex-1 p-6 space-y-5">
+        {error && (
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-500" role="alert">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => { void load() }}
+              className="shrink-0 font-semibold underline underline-offset-2"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
         {/* Stats row */}
         <div className="grid grid-cols-3 gap-4">
           {[
