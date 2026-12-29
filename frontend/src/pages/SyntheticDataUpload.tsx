@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import axios from 'axios'
 import TopNavbar from '../components/TopNavbar'
 import { uploadCSV } from '../services/api'
 
@@ -14,8 +15,23 @@ export default function SyntheticDataUpload() {
     try {
       const res = await uploadCSV(file)
       setResult(res)
-    } catch (e: any) {
-      setError(e?.response?.data?.detail ?? 'Upload failed.')
+    } catch (err) {
+      if (axios.isAxiosError<{ detail?: unknown }>(err)) {
+        const detail = err.response?.data?.detail
+        if (typeof detail === 'string') {
+          setError(detail)
+        } else if (err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT') {
+          setError('The upload timed out. Try again with a smaller file.')
+        } else if (err.code === 'ERR_NETWORK' || !err.response) {
+          setError('Cannot reach the backend. Check that it is running and try again.')
+        } else {
+          setError(`Upload failed with status ${err.response.status}. Check the CSV and try again.`)
+        }
+      } else if (err instanceof Error && err.message) {
+        setError(`Upload failed: ${err.message}`)
+      } else {
+        setError('Upload failed unexpectedly. Please try again.')
+      }
     } finally {
       setLoading(false)
     }
