@@ -51,7 +51,7 @@ def _domain_factors(hour: int, month: int, profile: str, visibility: float, wind
     return f_season, f_dawn_dusk, f_weather, f_base
 
 
-def run_prediction(db: Session, airport: Airport):
+def run_prediction(db: Session, airport: Airport) -> PredictionResult:
     now = datetime.now(timezone.utc)
 
     # Return cached prediction if still fresh

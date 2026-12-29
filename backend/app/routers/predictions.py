@@ -14,16 +14,16 @@ def get_risk(airport_id: int, db: Session = Depends(get_db)):
     airport = airport_service.get_by_id(db, airport_id)
     if not airport:
         raise HTTPException(status_code=404, detail="Airport not found")
-    window, result = prediction_service.run_prediction(db, airport)
+    prediction = prediction_service.run_prediction(db, airport)
     return PredictionOut(
-        window_id=window.window_id,
+        window_id=prediction.window.window_id,
         airport_id=airport.airport_id,
-        window_start=window.window_start,
-        window_end=window.window_end,
-        predicted_probability=window.predicted_probability,
-        risk_level=window.risk_level,
-        model_version=window.model_version,
-        top_factors=result.get("top_factors", []),
+        window_start=prediction.window.window_start,
+        window_end=prediction.window.window_end,
+        predicted_probability=prediction.window.predicted_probability,
+        risk_level=prediction.window.risk_level,
+        model_version=prediction.window.model_version,
+        top_factors=prediction.result.get("top_factors", []),
     )
 
 
