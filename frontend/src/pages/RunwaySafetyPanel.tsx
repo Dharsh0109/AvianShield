@@ -64,7 +64,7 @@ export default function RunwaySafetyPanel() {
                   {/* Airport */}
                   <div className="w-24 shrink-0">
                     <p className="font-bold text-slate-800 text-sm">{airport.airport_code}</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5 capitalize">{airport.habitat_profile.replace('_', ' ')}</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5 capitalize">{airport.habitat_profile.replace(/_/g, ' ')}</p>
                   </div>
 
                   {/* Risk */}

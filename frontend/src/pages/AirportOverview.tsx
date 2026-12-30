@@ -67,7 +67,7 @@ export default function AirportOverview() {
 
   const title = airport ? `${airport.airport_code} — ${airport.airport_name}` : 'Loading…'
   const subtitle = airport
-    ? `${airport.habitat_profile.replace('_', ' ')} · ${airport.latitude.toFixed(4)}°N, ${airport.longitude.toFixed(4)}°E`
+    ? `${airport.habitat_profile.replace(/_/g, ' ')} · ${airport.latitude.toFixed(4)}°N, ${airport.longitude.toFixed(4)}°E`
     : undefined
 
   return (
