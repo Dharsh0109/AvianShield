@@ -72,7 +72,7 @@ export default function PredictionHistory() {
                   </thead>
                   <tbody>
                     {history.map((p, i) => (
-                      <tr key={i} className="transition-colors hover:bg-white/40"
+                      <tr key={p.window_id ?? `${p.window_start}:${p.window_end}`} className="transition-colors hover:bg-white/40"
                         style={{ borderBottom: i < history.length - 1 ? '1px solid rgba(59,110,246,0.06)' : 'none' }}>
                         <td className="px-5 py-3 text-[11px] text-slate-400 font-mono">
                           {new Date(p.window_start).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
