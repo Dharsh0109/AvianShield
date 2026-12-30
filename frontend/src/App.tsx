@@ -76,7 +76,22 @@ export default function App() {
   }, [])
 
   if (authStatus === 'checking') {
-    return null
+    return (
+      <main
+        className="min-h-screen bg-page-gradient flex flex-col items-center justify-center gap-4"
+        role="status"
+        aria-live="polite"
+      >
+        <div className="w-12 h-12 rounded-2xl flex items-center justify-center shadow-brand"
+          style={{ background: 'linear-gradient(135deg, #3b6ef6 0%, #6d4aff 100%)' }}>
+          <svg className="w-6 h-6 text-white animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+            <path className="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+          </svg>
+        </div>
+        <p className="text-sm font-medium text-slate-500">Checking your session…</p>
+      </main>
+    )
   }
 
   return (
