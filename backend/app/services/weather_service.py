@@ -1,6 +1,7 @@
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 import requests
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from app.models.airport import Airport
 from app.models.weather_snapshot import WeatherSnapshot
@@ -43,8 +44,29 @@ def fetch_live(airport: Airport) -> dict:
         "timezone":      "Asia/Kolkata",
         "forecast_days": 1,
     }
-    r = requests.get(_BASE_URL, params=params, timeout=10)
-    r.raise_for_status()
+    try:
+        r = requests.get(_BASE_URL, params=params, timeout=10)
+        r.raise_for_status()
+    except requests.exceptions.Timeout as exc:
+        raise HTTPException(
+            status_code=504,
+            detail="Weather provider timed out. Please try again shortly.",
+        ) from exc
+    except requests.exceptions.ConnectionError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Could not connect to the weather provider. Please try again shortly.",
+        ) from exc
+    except requests.exceptions.HTTPError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Weather provider returned an unsuccessful response.",
+        ) from exc
+    except requests.exceptions.RequestException as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Weather provider request failed. Please try again shortly.",
+        ) from exc
     data = r.json()["hourly"]
 
     idx = _nearest_hour_index(data["time"], now)
