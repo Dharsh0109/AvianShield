@@ -40,7 +40,9 @@ export default function SystemStatus() {
                health === 'error' ? 'API unreachable — is the backend running?' : 'Checking…'}
             </span>
             {health === 'ok' && (
-              <span className="ml-auto text-[11px] text-slate-400 font-mono">http://localhost:8000</span>
+              <span className="ml-auto text-[11px] text-slate-400 font-mono">
+                {new URL(api.defaults.baseURL ?? '/api', window.location.origin).toString().replace(/\/$/, '')}
+              </span>
             )}
           </div>
         </div>
